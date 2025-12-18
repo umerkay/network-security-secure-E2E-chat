@@ -172,27 +172,21 @@ def handle_message(data):
     if not username:
         return
     
-    message = data.get('message', '')
-    encryption_key = data.get('key', 'default-key-32chars-padding!!')
+    encrypted_message = data.get('encrypted_message', '')
     
-    if not message.strip():
+    if not encrypted_message.strip():
         return
     
-    # Encrypt the message
-    encrypted_message = encrypt_message(message, encryption_key)
-    
-    # Store message with timestamp
+    # Store message with timestamp (only encrypted form)
     message_data = {
         'username': username,
-        'message': message,  # Store plaintext for display
         'encrypted': encrypted_message,
-        'timestamp': datetime.now().strftime('%H:%M'),
-        'key_used': len(encryption_key) > 0
+        'timestamp': datetime.now().strftime('%H:%M')
     }
     
     message_history.append(message_data)
     
-    # Broadcast to all users
+    # Broadcast ONLY encrypted message to all users
     emit('new_message', message_data, broadcast=True)
 
 @socketio.on('request_decrypt')

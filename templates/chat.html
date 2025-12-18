@@ -211,54 +211,7 @@
         }
 
         .encryption-toggle {
-            display: flex;
-            align-items: center;
             margin-bottom: 10px;
-        }
-
-        .toggle-switch {
-            position: relative;
-            width: 44px;
-            height: 24px;
-            margin-right: 10px;
-        }
-
-        .toggle-switch input {
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-
-        .slider {
-            position: absolute;
-            cursor: pointer;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background-color: #ccc;
-            transition: 0.3s;
-            border-radius: 24px;
-        }
-
-        .slider:before {
-            position: absolute;
-            content: "";
-            height: 18px;
-            width: 18px;
-            left: 3px;
-            bottom: 3px;
-            background-color: white;
-            transition: 0.3s;
-            border-radius: 50%;
-        }
-
-        input:checked + .slider {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        }
-
-        input:checked + .slider:before {
-            transform: translateX(20px);
         }
 
         .encryption-label {
@@ -267,16 +220,14 @@
             color: #1c1e21;
         }
 
-        .key-input-group {
-            display: none;
-        }
-
-        .key-input-group.active {
-            display: block;
+        .key-input-wrapper {
+            display: flex;
+            gap: 10px;
+            align-items: center;
         }
 
         .key-input {
-            width: 100%;
+            flex: 1;
             padding: 10px 14px;
             border: 2px solid #e4e6eb;
             border-radius: 10px;
@@ -289,6 +240,46 @@
             outline: none;
             border-color: #667eea;
             background: white;
+        }
+
+        .set-key-btn {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .set-key-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .set-key-btn:active {
+            transform: translateY(0);
+        }
+
+        .key-status {
+            margin-top: 8px;
+            font-size: 12px;
+            padding: 6px 10px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .key-status.active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .key-status.inactive {
+            background: #fff3cd;
+            color: #856404;
         }
 
         /* Message Input */
@@ -440,15 +431,13 @@
 
             <div class="encryption-panel">
                 <div class="encryption-toggle">
-                    <label class="toggle-switch">
-                        <input type="checkbox" id="encryptionToggle">
-                        <span class="slider"></span>
-                    </label>
-                    <span class="encryption-label">Enable Encryption</span>
+                    <span class="encryption-label">🔑 Encryption Key (Required for E2E)</span>
                 </div>
-                <div class="key-input-group" id="keyInputGroup">
-                    <input type="text" class="key-input" id="encryptionKey" placeholder="Enter encryption key (max 32 characters)" maxlength="32">
+                <div class="key-input-wrapper">
+                    <input type="password" class="key-input" id="encryptionKey" placeholder="Enter shared encryption key (max 32 characters)" maxlength="32">
+                    <button class="set-key-btn" id="setKeyBtn">Set Key</button>
                 </div>
+                <div id="keyStatus" class="key-status"></div>
             </div>
 
             <div class="message-input-container">
@@ -517,14 +506,39 @@
         const messageInput = document.getElementById('messageInput');
         const sendBtn = document.getElementById('sendBtn');
         const userList = document.getElementById('userList');
-        const encryptionToggle = document.getElementById('encryptionToggle');
-        const keyInputGroup = document.getElementById('keyInputGroup');
         const encryptionKey = document.getElementById('encryptionKey');
+        const setKeyBtn = document.getElementById('setKeyBtn');
+        const keyStatus = document.getElementById('keyStatus');
         const connectionStatus = document.getElementById('connectionStatus');
 
-        // Toggle encryption key input
-        encryptionToggle.addEventListener('change', function() {
-            keyInputGroup.classList.toggle('active', this.checked);
+        let currentKey = null;
+        let allMessages = []; // Store all messages to re-render when key changes
+
+        // Set/Update encryption key
+        setKeyBtn.addEventListener('click', function() {
+            const newKey = encryptionKey.value.trim();
+            if (!newKey) {
+                keyStatus.textContent = '⚠ Please enter an encryption key';
+                keyStatus.className = 'key-status inactive';
+                currentKey = null;
+                return;
+            }
+            
+            currentKey = newKey;
+            keyStatus.textContent = '✓ Key set - Messages will decrypt automatically';
+            keyStatus.className = 'key-status active';
+            
+            // Re-render all messages with new key
+            messagesContainer.innerHTML = '';
+            allMessages.forEach(msg => displayMessage(msg));
+        });
+
+        // Allow Enter key to set encryption key
+        encryptionKey.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                setKeyBtn.click();
+            }
         });
 
         // Auto-resize textarea
@@ -533,18 +547,58 @@
             this.style.height = Math.min(this.scrollHeight, 120) + 'px';
         });
 
+        // Encrypt message client-side
+        async function encryptMessageClientSide(message, key) {
+            try {
+                const response = await fetch('/encrypt', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: message, key: key })
+                });
+                const data = await response.json();
+                return data.encrypted_text;
+            } catch (error) {
+                console.error('Encryption failed:', error);
+                return null;
+            }
+        }
+
+        // Decrypt message client-side
+        async function decryptMessageClientSide(encryptedText, key) {
+            try {
+                const response = await fetch('/decrypt', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ encrypted_text: encryptedText, key: key })
+                });
+                const data = await response.json();
+                return data.decrypted_text;
+            } catch (error) {
+                console.error('Decryption failed:', error);
+                return '[Unable to decrypt - check your key]';
+            }
+        }
+
         // Send message
-        function sendMessage() {
+        async function sendMessage() {
             const message = messageInput.value.trim();
             if (!message) return;
 
-            const key = encryptionToggle.checked && encryptionKey.value 
-                ? encryptionKey.value 
-                : 'default-key-32chars-padding!!';
+            if (!currentKey) {
+                alert('⚠ Please set an encryption key first!');
+                encryptionKey.focus();
+                return;
+            }
+            
+            // Encrypt message before sending
+            const encryptedMessage = await encryptMessageClientSide(message, currentKey);
+            if (!encryptedMessage) {
+                alert('Failed to encrypt message');
+                return;
+            }
 
             socket.emit('send_message', {
-                message: message,
-                key: key
+                encrypted_message: encryptedMessage
             });
 
             messageInput.value = '';
@@ -560,20 +614,48 @@
         });
 
         // Display message
-        function displayMessage(data) {
+        async function displayMessage(data) {
+            // Store message for re-rendering
+            if (!allMessages.find(m => m.encrypted === data.encrypted && m.timestamp === data.timestamp)) {
+                allMessages.push(data);
+            }
+
             const messageDiv = document.createElement('div');
             messageDiv.className = 'message' + (data.username === username ? ' own' : '');
 
-            const isEncrypted = encryptionToggle.checked && encryptionKey.value;
-            const encryptedBadge = data.key_used ? '<span class="encrypted-badge">🔒 Encrypted</span>' : '';
+            let messageContent;
+            let isDecrypted = false;
+            
+            if (currentKey) {
+                // Try to decrypt with current key
+                try {
+                    const decrypted = await decryptMessageClientSide(data.encrypted, currentKey);
+                    // Check if decryption seems valid
+                    if (decrypted && decrypted.trim().length > 0 && !decrypted.includes('[Unable')) {
+                        messageContent = escapeHtml(decrypted);
+                        isDecrypted = true;
+                    } else {
+                        messageContent = '<span style="color: #999; font-style: italic;">🔒 Encrypted (wrong key)</span>';
+                    }
+                } catch {
+                    messageContent = '<span style="color: #999; font-style: italic;">🔒 Encrypted (wrong key)</span>';
+                }
+            } else {
+                // No key set
+                messageContent = '<span style="color: #999; font-style: italic;">🔒 Encrypted (set key to decrypt)</span>';
+            }
+
+            const badge = isDecrypted 
+                ? '<span class="encrypted-badge">✓ Decrypted</span>' 
+                : '<span class="encrypted-badge">🔒 Encrypted</span>';
 
             messageDiv.innerHTML = `
                 <div class="message-header">
                     <span class="message-author">${data.username}</span>
                     <span class="message-time">${data.timestamp}</span>
-                    ${encryptedBadge}
+                    ${badge}
                 </div>
-                <div class="message-content">${escapeHtml(data.message)}</div>
+                <div class="message-content">${messageContent}</div>
             `;
 
             messagesContainer.appendChild(messageDiv);
@@ -611,6 +693,7 @@
         socket.on('new_message', displayMessage);
 
         socket.on('message_history', (messages) => {
+            allMessages = messages; // Store history
             messages.forEach(displayMessage);
         });
 

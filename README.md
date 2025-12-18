@@ -51,7 +51,18 @@ This solves the real-world problem of **confidential communication over untruste
 
 ### Prerequisites
 
-Install required dependencies:
+**Python 3.7 or higher** is required.
+
+### Installation
+
+1. **Clone or download this repository**
+
+2. **Install dependencies:**
+```bash
+pip install -r requirements.txt
+```
+
+Or install manually:
 ```bash
 pip install flask flask-socketio numpy
 ```
@@ -60,37 +71,53 @@ pip install flask flask-socketio numpy
 
 1. **Start the server:**
 ```bash
-python server.py
+python3 server.py
 ```
 
-The server will start on `http://0.0.0.0:5000` and display connection information.
+The server will start on `http://0.0.0.0:5000` and display:
+- Available test accounts
+- Server endpoints
+- Local network IP address for multi-device access
 
 2. **Access the application:**
-   - **Secure Chat:** `http://localhost:5000` (requires login)
-   - **Basic Demo:** `http://localhost:5000/demo` (original encrypt/decrypt tool)
-   - **On local network:** Use `http://[YOUR_IP]:5000` (IP shown in terminal)
+   - **Same computer:** Open browser to `http://localhost:5000`
+   - **Local network devices:** Use `http://[SERVER_IP]:5000`
+     - The server IP will be displayed in the terminal output
+     - Example: `http://172.16.10.122:5000`
 
 3. **Login with test accounts:**
-   - Username: `umer.khan` Password: `password123`
-   - Username: `shayan.khan` Password: `password456`
-   - Username: `abdul.moiz` Password: `password789`
+   - Username: `umer.khan` → Password: `password123`
+   - Username: `shayan.khan` → Password: `password456`
+   - Username: `abdul.moiz` → Password: `password789`
 
-4. **Using the chat:**
-   - Messages are sent in real-time to all connected users
-   - Toggle encryption ON to use RCN cipher
-   - Enter a custom encryption key (up to 32 characters)
-   - All encrypted messages use 128-bit RCN encryption
+4. **Using the secure chat:**
+   - Enter a shared encryption key (both sender and receiver must use the same key)
+   - Click **"Set Key"** or press **Enter** to activate encryption
+   - Messages are encrypted client-side before transmission
+   - Only users with the correct key can decrypt messages
+   - You can change the key anytime and click "Set Key" to re-decrypt messages
+
+5. **Additional endpoints:**
+   - **Basic Encrypt/Decrypt Demo:** `http://localhost:5000/demo`
+
+### Testing Multi-User E2E Encryption
+
+1. Open multiple browser windows/tabs or use different devices on the same network
+2. Login with different accounts in each window
+3. **Both users must set the SAME encryption key** to communicate
+4. Send messages - they will appear encrypted to users without the key
+5. Try different keys to verify that wrong keys cannot decrypt messages
 
 ### Alternative: Command Line Tools
 
 **Command Line Encryption:**
 ```bash
-python main_file.py
+python3 main_file.py
 ```
 
 **Brute Force Demonstration:**
 ```bash
-python bruteforce.py
+python3 bruteforce.py
 ```
 
 ## Project Structure
